@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DET 冲刺台 · 保120 冲135</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="brand">
+          <p class="brand__kicker">Duolingo English Test</p>
+          <h1>保120 · 冲135</h1>
+          <p class="brand__sub">12月24–26日作战台</p>
+        </div>
+        <nav class="nav" id="nav">
+          <button data-view="today" class="is-active">今日作战</button>
+          <button data-view="speak">口语训练</button>
+          <button data-view="listen">听力训练</button>
+          <button data-view="write">写作训练</button>
+          <button data-view="read">阅读词汇</button>
+          <button data-view="template">统一模板</button>
+          <button data-view="plan">战略诊断</button>
+          <button data-view="exam">出分决策</button>
+        </nav>
+        <div class="rail__foot">
+          <p id="clockLabel">北京时间 --:--</p>
+          <p id="dayLabel">12月24日</p>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="nowEyebrow">当前任务</p>
+            <h2 id="nowTitle">先开口：第一题互动口语</h2>
+          </div>
+          <div class="topbar__stats">
+            <div><strong id="statSpeak">0/30</strong><span>互动口语</span></div>
+            <div><strong id="statDict">0/40</strong><span>听写</span></div>
+            <div><strong id="statIL">0/7</strong><span>互动听力</span></div>
+            <div><strong id="statMock">--</strong><span>模考</span></div>
+          </div>
+        </header>
+
+        <section class="view is-active" id="view-today"></section>
+        <section class="view" id="view-speak"></section>
+        <section class="view" id="view-listen"></section>
+        <section class="view" id="view-write"></section>
+        <section class="view" id="view-read"></section>
+        <section class="view" id="view-template"></section>
+        <section class="view" id="view-plan"></section>
+        <section class="view" id="view-exam"></section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script src="js/photos.js"></script>
+    <script src="js/vocab.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

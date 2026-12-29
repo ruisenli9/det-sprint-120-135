@@ -260,6 +260,48 @@ textarea { min-height: 140px; resize: vertical; }
   padding: 20px;
 }
 .flash strong { font-size: 32px; }
+.vocab-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.vocab-stats div {
+  background: var(--paper-2);
+  border-radius: 12px;
+  padding: 10px;
+}
+.vocab-stats strong { display: block; font-size: 20px; }
+.vocab-card {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px 18px;
+  margin: 12px 0;
+}
+.vocab-card .word { font-size: 40px; font-weight: 700; letter-spacing: 0.02em; }
+.vocab-card .ipa { color: var(--muted); margin-top: 6px; }
+.vocab-card .hint { margin-top: 14px; color: var(--amber); }
+.vocab-card .meaning { font-size: 28px; margin-top: 10px; }
+.vocab-card .example { margin-top: 12px; line-height: 1.6; }
+.rate-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rate-row .btn { width: 100%; }
+.btn--bad { background: var(--red); }
+.btn--mid { background: var(--amber); }
+.btn--good { background: var(--good); }
+.review-list { display: grid; gap: 8px; margin-top: 12px; }
+.review-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--paper-2);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
 
 .choice {
   display: block;
@@ -313,7 +355,7 @@ textarea { min-height: 140px; resize: vertical; }
   .app { grid-template-columns: 1fr; }
   .rail { position: relative; height: auto; }
   .nav { flex-direction: row; flex-wrap: wrap; }
-  .hero, .grid-2, .grid-3, .grid-4, .trainer, .topbar, .score-row, .slot {
+  .hero, .grid-2, .grid-3, .grid-4, .trainer, .topbar, .score-row, .slot, .vocab-stats, .rate-row {
     grid-template-columns: 1fr;
   }
   .topbar { align-items: start; }

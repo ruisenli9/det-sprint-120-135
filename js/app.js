@@ -21,13 +21,17 @@
   let photoIndex = 0;
   let blankIndex = 0;
   let vocabLevel = "mid";
-  let vocabIndex = 0;
-  let vocabFlip = false;
+  let vocabMode = "recall";
+  let vocabPos = 0;
+  let vocabRevealed = false;
+  let vocabTyped = "";
   let structureIndex = 0;
 
   function load() {
     try {
-      return Object.assign(defaultState(), JSON.parse(localStorage.getItem(STORE) || "{}"));
+      const saved = Object.assign(defaultState(), JSON.parse(localStorage.getItem(STORE) || "{}"));
+      if (!saved.vocab) saved.vocab = defaultState().vocab;
+      return saved;
     } catch (e) {
       return defaultState();
     }
@@ -37,7 +41,8 @@
       checks: {},
       counts: { speak: 0, photoSpeak: 0, readSpeak: 0, dict: 0, dictRight: 0, il: 0, ilRight: 0, ilTotal: 0, blank: 0, write: 0 },
       mock: "",
-      notes: ""
+      notes: "",
+      vocab: { score: {}, today: "", level: "mid", queue: [], done: [] }
     };
   }
   function save() {
@@ -573,7 +578,7 @@
     $("view-read").innerHTML = `
       <div class="pill-row">
         <button class="pill ${mode === "blank" ? "is-active" : ""}" data-rm="blank">补全单词</button>
-        <button class="pill ${mode === "vocab" ? "is-active" : ""}" data-rm="vocab">高频词汇</button>
+        <button class="pill ${mode === "vocab" ? "is-active" : ""}" data-rm="vocab">词汇记忆</button>
       </div>
       <div id="readBody"></div>
     `;
@@ -612,9 +617,95 @@
     $("blankInput").onkeydown = (e) => { if (e.key === "Enter") $("blankCheck").click(); };
   }
 
-  function renderVocab() {
+  function shortZh(zh) {
+    return (zh || "")
+      .replace(/\b(adj|adv|n|v|prep|conj|pron)\./gi, "")
+      .split(/[；;]/)
+      .map(s => s.replace(/^[，,\s]+|[，,\s]+$/g, ""))
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("；") || zh || "";
+  }
+  function vocabKey(level, word) { return level + ":" + word; }
+  function vocabItemByKey(key) {
+    const [level, word] = key.split(":");
+    return (VOCAB[level] || []).find(item => item.w === word);
+  }
+  function ensureVocabState() {
+    if (!state.vocab) state.vocab = { score: {}, today: "", level: "mid", queue: [], done: [] };
+    if (!state.vocab.score) state.vocab.score = {};
+    if (!state.vocab.queue) state.vocab.queue = [];
+    if (!state.vocab.done) state.vocab.done = [];
+  }
+  function vocabScore(key) {
+    ensureVocabState();
+    return state.vocab.score[key];
+  }
+  function buildVocabQueue(force) {
+    ensureVocabState();
+    const today = beijingNow().date;
+    if (!force && state.vocab.today === today && state.vocab.level === vocabLevel && state.vocab.queue.length) return;
     const list = VOCAB[vocabLevel] || [];
-    const item = list[vocabIndex % list.length] || { w: "-", ipa: "", zh: "" };
+    const unknown = [];
+    const fuzzy = [];
+    const fresh = [];
+    list.forEach(item => {
+      const key = vocabKey(vocabLevel, item.w);
+      const score = state.vocab.score[key];
+      if (score === 0) unknown.push(key);
+      else if (score === 1) fuzzy.push(key);
+      else if (score !== 2) fresh.push(key);
+    });
+    state.vocab.today = today;
+    state.vocab.level = vocabLevel;
+    state.vocab.queue = unknown.concat(fuzzy, fresh).slice(0, 20);
+    state.vocab.done = [];
+    vocabPos = 0;
+    vocabRevealed = false;
+    vocabTyped = "";
+    save();
+  }
+  function currentVocabKey() {
+    ensureVocabState();
+    if (vocabMode === "review") {
+      const weak = Object.keys(state.vocab.score).filter(k => k.startsWith(vocabLevel + ":") && state.vocab.score[k] < 2);
+      return weak[vocabPos % Math.max(weak.length, 1)] || "";
+    }
+    return state.vocab.queue[vocabPos] || "";
+  }
+  function vocabStats() {
+    ensureVocabState();
+    const list = VOCAB[vocabLevel] || [];
+    let known = 0, weak = 0, fresh = 0;
+    list.forEach(item => {
+      const score = state.vocab.score[vocabKey(vocabLevel, item.w)];
+      if (score === 2) known += 1;
+      else if (score === 0 || score === 1) weak += 1;
+      else fresh += 1;
+    });
+    return { known, weak, fresh, total: list.length, left: Math.max(state.vocab.queue.length - state.vocab.done.length, 0) };
+  }
+  function rateVocab(score) {
+    const key = currentVocabKey();
+    if (!key) return;
+    ensureVocabState();
+    state.vocab.score[key] = score;
+    if (vocabMode !== "review" && !state.vocab.done.includes(key)) state.vocab.done.push(key);
+    save();
+    vocabPos += 1;
+    vocabRevealed = false;
+    vocabTyped = "";
+    renderVocab();
+  }
+  function renderVocab() {
+    ensureVocabState();
+    buildVocabQueue(false);
+    const stats = vocabStats();
+    const key = currentVocabKey();
+    const item = vocabItemByKey(key);
+    const finished = vocabMode !== "review" && (!item || vocabPos >= state.vocab.queue.length);
+    const weakKeys = Object.keys(state.vocab.score).filter(k => k.startsWith(vocabLevel + ":") && state.vocab.score[k] < 2);
+
     $("readBody").innerHTML = `
       <div class="card">
         <div class="pill-row">
@@ -622,23 +713,104 @@
           <button class="pill ${vocabLevel === "high" ? "is-active" : ""}" data-vl="high">120以上 · ${VOCAB.high.length}词</button>
           <button class="pill ${vocabLevel === "base" ? "is-active" : ""}" data-vl="base">≤100 · ${VOCAB.base.length}词</button>
         </div>
-        <div class="flash" id="vocabCard">
-          <div>
-            <strong>${vocabFlip ? item.zh : item.w}</strong>
-            <p>${vocabFlip ? item.w + " " + item.ipa : item.ipa}</p>
-            <p class="muted">${vocabIndex + 1} / ${list.length} · 点击卡片翻面</p>
+        <div class="pill-row">
+          <button class="pill ${vocabMode === "recall" ? "is-active" : ""}" data-vm="recall">认读：看英文想中文</button>
+          <button class="pill ${vocabMode === "write" ? "is-active" : ""}" data-vm="write">回想：看中文写英文</button>
+          <button class="pill ${vocabMode === "listen" ? "is-active" : ""}" data-vm="listen">听写：听音写单词</button>
+          <button class="pill ${vocabMode === "review" ? "is-active" : ""}" data-vm="review">错词本 · ${weakKeys.length}</button>
+        </div>
+        <div class="vocab-stats">
+          <div><strong>${stats.left}</strong><span>今日剩余</span></div>
+          <div><strong>${stats.known}</strong><span>已掌握</span></div>
+          <div><strong>${stats.weak}</strong><span>待复习</span></div>
+          <div><strong>${stats.total}</strong><span>本级总词</span></div>
+        </div>
+        <p class="note">每天只记 20 个。先自己回忆，再看答案。没记住的词会进入错词本，第二天优先再出现。</p>
+        ${finished ? `
+          <div class="vocab-card">
+            <div>
+              <div class="word">今日 20 词完成</div>
+              <p class="hint">先做错词本，再开始下一组。</p>
+            </div>
           </div>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn--amber" id="vocabSpeak">朗读</button>
-          <button class="btn" id="vocabNext">下一个</button>
-        </div>
+          <div class="btn-row">
+            <button class="btn btn--amber" id="vocabReviewNow">复习错词</button>
+            <button class="btn" id="vocabNextBatch">下一组 20 词</button>
+          </div>
+        ` : !item ? `
+          <div class="vocab-card"><div><div class="word">这一级已经记完</div><p class="muted">可以换一级，或只复习错词。</p></div></div>
+        ` : `
+          <p class="muted">第 ${Math.min(vocabPos + 1, vocabMode === "review" ? weakKeys.length : state.vocab.queue.length)} / ${vocabMode === "review" ? weakKeys.length : state.vocab.queue.length}</p>
+          <div class="vocab-card" id="vocabCard">
+            <div>
+              ${vocabMode === "write" && !vocabRevealed ? `<div class="meaning">${shortZh(item.zh)}</div><p class="hint">先写出英文，再核对</p>` : ""}
+              ${vocabMode === "listen" && !vocabRevealed ? `<div class="word">听发音</div><p class="hint">先写单词，再核对</p>` : ""}
+              ${vocabMode === "recall" || vocabMode === "review" ? `<div class="word">${item.w}</div><p class="ipa">${item.ipa || ""}</p><p class="hint">${vocabRevealed ? "对照答案，判断自己是否真的记住" : "先在心里说出中文意思，再显示答案"}</p>` : ""}
+              ${vocabRevealed ? `
+                <div class="meaning">${shortZh(item.zh)}</div>
+                <p class="ipa">${item.w} ${item.ipa || ""}</p>
+                <p class="example">${item.ex || "用这个词说一个你自己的短句，再说一遍中文意思。"}</p>
+              ` : ""}
+            </div>
+          </div>
+          ${(vocabMode === "write" || vocabMode === "listen") && !vocabRevealed ? `<input type="text" id="vocabInput" placeholder="写出英文单词" value="${vocabTyped}" />` : ""}
+          <div class="btn-row">
+            <button class="btn btn--amber" id="vocabSpeak">朗读</button>
+            ${!vocabRevealed ? `<button class="btn" id="vocabReveal">${vocabMode === "recall" || vocabMode === "review" ? "显示答案" : "核对"}</button>` : ""}
+          </div>
+          ${vocabRevealed ? `
+            <div class="rate-row">
+              <button class="btn btn--bad" data-rate="0">没记住</button>
+              <button class="btn btn--mid" data-rate="1">有点印象</button>
+              <button class="btn btn--good" data-rate="2">记住了</button>
+            </div>
+          ` : ""}
+        `}
+        ${weakKeys.length ? `<div class="review-list">${weakKeys.slice(0, 8).map(k => {
+          const it = vocabItemByKey(k);
+          return `<div class="review-item"><strong>${it ? it.w : k}</strong><span>${it ? shortZh(it.zh) : ""}</span></div>`;
+        }).join("")}</div>` : ""}
       </div>
     `;
-    document.querySelectorAll("[data-vl]").forEach(btn => btn.onclick = () => { vocabLevel = btn.dataset.vl; vocabIndex = 0; vocabFlip = false; renderVocab(); });
-    $("vocabCard").onclick = () => { vocabFlip = !vocabFlip; renderVocab(); };
-    $("vocabSpeak").onclick = () => speak(item.w, 0.85);
-    $("vocabNext").onclick = () => { vocabIndex += 1; vocabFlip = false; renderVocab(); };
+
+    document.querySelectorAll("[data-vl]").forEach(btn => btn.onclick = () => {
+      vocabLevel = btn.dataset.vl;
+      vocabMode = "recall";
+      buildVocabQueue(true);
+      renderVocab();
+    });
+    document.querySelectorAll("[data-vm]").forEach(btn => btn.onclick = () => {
+      vocabMode = btn.dataset.vm;
+      vocabPos = 0;
+      vocabRevealed = false;
+      vocabTyped = "";
+      renderVocab();
+    });
+    if ($("vocabSpeak") && item) $("vocabSpeak").onclick = () => speak(item.w, vocabMode === "listen" ? 0.8 : 0.88);
+    if ($("vocabReveal")) $("vocabReveal").onclick = revealVocab;
+    if ($("vocabInput")) {
+      $("vocabInput").focus();
+      $("vocabInput").oninput = () => { vocabTyped = $("vocabInput").value; };
+      $("vocabInput").onkeydown = (e) => { if (e.key === "Enter") revealVocab(); };
+    }
+    document.querySelectorAll("[data-rate]").forEach(btn => btn.onclick = () => rateVocab(Number(btn.dataset.rate)));
+    if ($("vocabReviewNow")) $("vocabReviewNow").onclick = () => { vocabMode = "review"; vocabPos = 0; vocabRevealed = false; renderVocab(); };
+    if ($("vocabNextBatch")) $("vocabNextBatch").onclick = () => { buildVocabQueue(true); renderVocab(); };
+    if (vocabMode === "listen" && item && !vocabRevealed) speak(item.w, 0.8);
+  }
+  function revealVocab() {
+    const item = vocabItemByKey(currentVocabKey());
+    if (!item) return;
+    if ((vocabMode === "write" || vocabMode === "listen") && $("vocabInput")) {
+      vocabTyped = $("vocabInput").value.trim();
+      const ok = vocabTyped.toLowerCase() === item.w.toLowerCase();
+      vocabRevealed = true;
+      renderVocab();
+      toast(ok ? "拼写正确，再判断是否真的记住" : "正确拼写是 " + item.w);
+      return;
+    }
+    vocabRevealed = true;
+    renderVocab();
   }
 
   function renderTemplate() {
@@ -779,6 +951,14 @@
     const btn = e.target.closest("button");
     if (btn) setView(btn.dataset.view);
   };
+  document.addEventListener("keydown", (e) => {
+    if (currentView !== "read" || window.__readMode !== "vocab") return;
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.code === "Space") { e.preventDefault(); if (!vocabRevealed) revealVocab(); }
+    if (vocabRevealed && e.key === "1") rateVocab(0);
+    if (vocabRevealed && e.key === "2") rateVocab(1);
+    if (vocabRevealed && e.key === "3") rateVocab(2);
+  });
 
   if (window.speechSynthesis) {
     window.speechSynthesis.onvoiceschanged = function () {};

@@ -86,7 +86,7 @@ img { max-width: 100%; display: block; }
 .topbar h2 { margin: 0; font-size: 28px; }
 .topbar__stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(72px, 1fr));
+  grid-template-columns: repeat(5, minmax(72px, 1fr));
   gap: 10px;
 }
 .topbar__stats div {
@@ -332,6 +332,16 @@ textarea { min-height: 140px; resize: vertical; }
   padding: 10px 14px;
   border-radius: 12px;
 }
+
+.passage {
+  line-height: 1.75;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.blank-grid { display: grid; gap: 8px; margin: 12px 0; }
+.topbar__stats { grid-template-columns: repeat(5, minmax(70px, 1fr)); }
 
 .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .pill {

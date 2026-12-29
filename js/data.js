@@ -1,89 +1,155 @@
 window.DET_DATA = {
   scores: [
-    { key: "R", name: "Reading 阅读", d21: 100, d23: 130, today: 135, final: 145 },
-    { key: "W", name: "Writing 写作", d21: 125, d23: 120, today: 130, final: 140 },
-    { key: "L", name: "Listening 听力", d21: 70, d23: 75, today: 105, final: 125 },
-    { key: "S", name: "Speaking 口语", d21: 90, d23: 95, today: 110, final: 130 },
-    { key: "O", name: "Overall 总分", d21: 95, d23: 105, today: 120, final: 135 }
+    { key: "R", name: "Reading 阅读", now: 100, d30: 110, d31: 120, final: 125 },
+    { key: "W", name: "Writing 写作", now: 95, d30: 100, d31: 110, final: 115 },
+    { key: "L", name: "Listening 听力", now: 90, d30: 105, d31: 115, final: 120 },
+    { key: "S", name: "Speaking 口语", now: 95, d30: 100, d31: 110, final: 120 },
+    { key: "O", name: "Overall 总分", now: 95, d30: 105, d31: 115, final: 120 }
   ],
   paths: [
-    { name: "均衡型", r: 135, w: 135, l: 135, s: 135, o: 135 },
-    { name: "推荐型 · 主攻", r: 145, w: 140, l: 125, s: 130, o: 135 },
-    { name: "优势补偿型 · 备选", r: 150, w: 145, l: 120, s: 125, o: 135 }
+    { name: "均衡型 · 主攻", r: 120, w: 120, l: 120, s: 120, o: 120 },
+    { name: "听力阅读拉升型", r: 125, w: 115, l: 120, s: 120, o: 120 },
+    { name: "阅读补偿型 · 备选", r: 130, w: 120, l: 115, s: 115, o: 120 }
   ],
   diagnosis: [
-    { type: "互动听力", a: "60%", b: "64%", p: "最高", goal: "85%以上", level: "red" },
-    { type: "听写句子", a: "77%", b: "75%", p: "最高", goal: "90%以上", level: "red" },
-    { type: "补全单词", a: "44%", b: "67%", p: "高", goal: "85%以上", level: "amber" },
+    { type: "互动听力", a: "60%", b: "64%", p: "最高", goal: "80%以上", level: "red" },
+    { type: "听写句子", a: "77%", b: "75%", p: "最高", goal: "85%以上", level: "red" },
+    { type: "补全单词", a: "44%", b: "67%", p: "最高", goal: "80%以上", level: "red" },
     { type: "阅读选择", a: "61%", b: "78%", p: "高", goal: "90%以上", level: "amber" },
-    { type: "阅读填空", a: "86%", b: "79%", p: "中", goal: "90%以上", level: "mid" },
-    { type: "互动阅读", a: "82%", b: "77%", p: "中", goal: "90%以上", level: "mid" }
+    { type: "阅读填空", a: "86%", b: "79%", p: "高", goal: "85%以上", level: "amber" },
+    { type: "互动阅读", a: "82%", b: "77%", p: "高", goal: "85%以上", level: "amber" }
   ],
   timeShare: [
-    { name: "听力", pct: 40 },
-    { name: "口语", pct: 35 },
-    { name: "阅读与词汇", pct: 15 },
-    { name: "写作", pct: 10 }
+    { name: "听力", pct: 45 },
+    { name: "阅读", pct: 30 },
+    { name: "词组", pct: 15 },
+    { name: "口语与写作维持", pct: 10 }
   ],
-
-  schedule25: [
-    { start: "08:30", end: "09:00", task: "模板热身", standard: "脱稿回答5道互动口语", view: "speak", mode: "interactive" },
-    { start: "09:00", end: "10:10", task: "听写句子", standard: "30题，逐句纠错", view: "listen", mode: "dictation" },
-    { start: "10:10", end: "11:10", task: "互动听力", standard: "5组，含总结", view: "listen", mode: "interactive" },
-    { start: "11:10", end: "11:25", task: "休息", standard: "离开屏幕", view: "today" },
-    { start: "11:25", end: "12:25", task: "互动口语", standard: "25题，每题35秒", view: "speak", mode: "interactive" },
-    { start: "12:25", end: "13:30", task: "午饭休息", standard: "放松", view: "today" },
-    { start: "13:30", end: "14:20", task: "看图和读题口语", standard: "各5题", view: "speak", mode: "photo" },
-    { start: "14:20", end: "15:20", task: "听写句子", standard: "再做30题", view: "listen", mode: "dictation" },
-    { start: "15:20", end: "16:20", task: "互动听力", standard: "5组", view: "listen", mode: "interactive" },
-    { start: "16:20", end: "16:50", task: "补全单词", standard: "60道", view: "read", mode: "blank" },
-    { start: "16:50", end: "17:30", task: "写作", standard: "3组互动写作", view: "write" },
-    { start: "17:30", end: "18:20", task: "互动口语", standard: "再做25题", view: "speak", mode: "interactive" },
-    { start: "19:00", end: "19:45", task: "官方模考", standard: "第一次完整模拟", view: "exam" },
-    { start: "20:30", end: "21:15", task: "官方模考", standard: "第二次，只看失分最多的部分", view: "exam" }
+  dayGoals: {
+    "12-29": "今晚把听写、词组和阅读先拉起来，模考目标仍按 95 起步",
+    "12-30": "全天主攻听力阅读，模考争取 105–110",
+    "12-31": "继续整天训练，模考争取 110–120",
+    "01-01": "截止日：轻量热身后进入正式考试窗口，目标 120"
+  },
+  schedule29: [
+    { start: "21:30", end: "22:20", task: "听写句子", standard: "20题，每句最多三遍，逐句纠错", view: "listen", mode: "dictation" },
+    { start: "22:20", end: "22:50", task: "词组记忆", standard: "20组，认读加回想", view: "phrase", mode: "recall" },
+    { start: "22:50", end: "23:20", task: "补全单词", standard: "20道，每题20秒", view: "read", mode: "blank" },
+    { start: "23:20", end: "23:40", task: "阅读选择", standard: "16题，判断真词假词", view: "read", mode: "select" },
+    { start: "23:40", end: "23:55", task: "互动听力", standard: "2组，含总结", view: "listen", mode: "interactive" },
+    { start: "23:55", end: "23:59", task: "错题复盘", standard: "只看今晚听写和阅读错题", view: "today" }
   ],
-  schedule26: [
-    { start: "08:30", end: "09:00", task: "轻量热身", standard: "口语5题，听写10题", view: "speak", mode: "interactive" },
-    { start: "09:00", end: "09:40", task: "保持状态", standard: "互动听力3组，看图和读题各3题", view: "listen", mode: "interactive" },
-    { start: "10:00", end: "11:00", task: "正式考试窗口", standard: "若需12月27日前出分，尽量在上午完成加急考试", view: "exam" }
+  schedule30: [
+    { start: "08:00", end: "08:30", task: "词组热身", standard: "20组，先回忆再核对", view: "phrase", mode: "recall" },
+    { start: "08:30", end: "09:40", task: "听写句子", standard: "40题，逐句纠错", view: "listen", mode: "dictation" },
+    { start: "09:40", end: "10:40", task: "互动听力", standard: "6组，含总结", view: "listen", mode: "interactive" },
+    { start: "10:40", end: "10:55", task: "休息", standard: "离开屏幕", view: "today" },
+    { start: "10:55", end: "11:40", task: "词组听写", standard: "听例句写出词组", view: "phrase", mode: "listen" },
+    { start: "11:40", end: "12:40", task: "午饭休息", standard: "放松", view: "today" },
+    { start: "12:40", end: "13:30", task: "补全单词", standard: "60道", view: "read", mode: "blank" },
+    { start: "13:30", end: "14:20", task: "阅读选择", standard: "20题真假词判断", view: "read", mode: "select" },
+    { start: "14:20", end: "15:10", task: "阅读填空", standard: "4篇短文补全", view: "read", mode: "complete" },
+    { start: "15:10", end: "15:25", task: "休息", standard: "离开屏幕", view: "today" },
+    { start: "15:25", end: "16:25", task: "听写句子", standard: "再做40题", view: "listen", mode: "dictation" },
+    { start: "16:25", end: "17:15", task: "互动听力", standard: "再做5组", view: "listen", mode: "interactive" },
+    { start: "17:15", end: "18:00", task: "词组复习", standard: "错组本全部过一遍", view: "phrase", mode: "review" },
+    { start: "18:00", end: "19:00", task: "晚饭休息", standard: "放松", view: "today" },
+    { start: "19:00", end: "19:50", task: "互动阅读", standard: "3篇，先抓主旨再看细节", view: "read", mode: "passage" },
+    { start: "19:50", end: "20:30", task: "口语维持", standard: "12题，每题35秒，只用四步短句", view: "speak", mode: "interactive" },
+    { start: "20:30", end: "21:00", task: "写作维持", standard: "1组互动写作", view: "write" },
+    { start: "21:00", end: "21:50", task: "官方模考", standard: "完整模拟，记录总分", view: "exam" },
+    { start: "21:50", end: "22:30", task: "复盘", standard: "只看听力和阅读失分", view: "exam" },
+    { start: "22:30", end: "23:10", task: "错词与错词组", standard: "词汇错词本 + 词组错组本", view: "read", mode: "vocab" }
   ],
-  schedule24: [
-    { start: "13:30", end: "14:00", task: "熟悉统一模板", standard: "脱稿回答5道题", view: "speak", mode: "interactive" },
-    { start: "14:00", end: "15:00", task: "听写句子", standard: "20题，逐句纠错", view: "listen", mode: "dictation" },
-    { start: "15:00", end: "15:50", task: "互动听力", standard: "4组新版题", view: "listen", mode: "interactive" },
-    { start: "15:50", end: "16:05", task: "休息", standard: "离开电脑", view: "today" },
-    { start: "16:05", end: "17:05", task: "互动口语", standard: "30题，每题35秒", view: "speak", mode: "interactive" },
-    { start: "17:05", end: "17:45", task: "看图和读题口语", standard: "各5题", view: "speak", mode: "photo" },
-    { start: "17:45", end: "18:30", task: "晚餐休息", standard: "放松", view: "today" },
-    { start: "18:30", end: "19:20", task: "听写句子", standard: "再做20题", view: "listen", mode: "dictation" },
-    { start: "19:20", end: "20:00", task: "互动听力", standard: "3组，包含总结", view: "listen", mode: "interactive" },
-    { start: "20:00", end: "20:30", task: "补全单词", standard: "40道", view: "read", mode: "blank" },
-    { start: "20:30", end: "21:00", task: "写作", standard: "2组互动写作及看图练习", view: "write" },
-    { start: "21:00", end: "21:45", task: "官方模考", standard: "完整模拟", view: "exam" },
-    { start: "21:45", end: "22:15", task: "复盘", standard: "只看失分最多的内容", view: "exam" },
-    { start: "22:15", end: "23:59", task: "是否正式考试", standard: "避免疲劳作战", view: "exam" }
+  schedule31: [
+    { start: "08:00", end: "08:25", task: "词组热身", standard: "20组", view: "phrase", mode: "recall" },
+    { start: "08:25", end: "09:25", task: "听写句子", standard: "40题，正确率盯住85%", view: "listen", mode: "dictation" },
+    { start: "09:25", end: "10:25", task: "互动听力", standard: "6组，总结必须写完", view: "listen", mode: "interactive" },
+    { start: "10:25", end: "10:40", task: "休息", standard: "离开屏幕", view: "today" },
+    { start: "10:40", end: "11:20", task: "词组回想", standard: "看中文写词组", view: "phrase", mode: "write" },
+    { start: "11:20", end: "12:20", task: "午饭休息", standard: "放松", view: "today" },
+    { start: "12:20", end: "13:10", task: "补全单词", standard: "50道", view: "read", mode: "blank" },
+    { start: "13:10", end: "14:00", task: "阅读选择与填空", standard: "选择16题，填空3篇", view: "read", mode: "select" },
+    { start: "14:00", end: "14:50", task: "互动阅读", standard: "3篇限时完成", view: "read", mode: "passage" },
+    { start: "14:50", end: "15:05", task: "休息", standard: "离开屏幕", view: "today" },
+    { start: "15:05", end: "16:05", task: "听写句子", standard: "再做40题", view: "listen", mode: "dictation" },
+    { start: "16:05", end: "16:55", task: "互动听力", standard: "再做5组", view: "listen", mode: "interactive" },
+    { start: "16:55", end: "17:35", task: "词组复习", standard: "错组本", view: "phrase", mode: "review" },
+    { start: "17:35", end: "18:30", task: "晚饭休息", standard: "放松", view: "today" },
+    { start: "18:30", end: "19:20", task: "官方模考", standard: "第一次完整模拟", view: "exam" },
+    { start: "19:20", end: "19:50", task: "复盘", standard: "只看听力和阅读", view: "exam" },
+    { start: "19:50", end: "20:30", task: "口语写作维持", standard: "口语8题，写作1组", view: "speak", mode: "interactive" },
+    { start: "20:30", end: "21:20", task: "官方模考", standard: "第二次，对照是否接近120", view: "exam" },
+    { start: "21:20", end: "22:10", task: "补弱项", standard: "失分最多的听力或阅读再练一组", view: "listen", mode: "dictation" },
+    { start: "22:10", end: "22:50", task: "错题本", standard: "听写错句、阅读错题、词组错组", view: "phrase", mode: "review" }
   ],
+  schedule01: [
+    { start: "08:00", end: "08:30", task: "轻量热身", standard: "听写10题，词组10组", view: "listen", mode: "dictation" },
+    { start: "08:30", end: "09:10", task: "保持状态", standard: "互动听力2组，阅读选择10题", view: "listen", mode: "interactive" },
+    { start: "09:10", end: "09:30", task: "设备检查", standard: "安静房间、耳机、麦克风、证件", view: "exam" },
+    { start: "09:30", end: "10:30", task: "正式考试窗口", standard: "若1月1日必须看到认证成绩，尽量上午完成加急考试", view: "exam" },
+    { start: "10:30", end: "12:00", task: "若尚未考试", standard: "继续轻量听力阅读，避免新题型", view: "read", mode: "blank" },
+    { start: "12:00", end: "13:30", task: "午饭休息", standard: "放松", view: "today" },
+    { start: "13:30", end: "14:30", task: "备用考试窗口", standard: "上午未考则下午完成正式考试", view: "exam" },
+    { start: "14:30", end: "16:00", task: "等待或补考准备", standard: "已提交则停止高强度训练", view: "exam" }
+  ],
+  checksByDay: {
+    "12-29": [
+      { id: "c1", label: "听写句子20道" },
+      { id: "c2", label: "词组20组" },
+      { id: "c3", label: "补全单词20道" },
+      { id: "c4", label: "阅读选择16题" },
+      { id: "c5", label: "互动听力2组" },
+      { id: "c6", label: "听写正确率约80%" }
+    ],
+    "12-30": [
+      { id: "c1", label: "听写句子80道" },
+      { id: "c2", label: "互动听力11组" },
+      { id: "c3", label: "词组40组" },
+      { id: "c4", label: "补全单词60道" },
+      { id: "c5", label: "阅读选择20题" },
+      { id: "c6", label: "阅读填空4篇" },
+      { id: "c7", label: "互动阅读3篇" },
+      { id: "c8", label: "官方模考1次" },
+      { id: "c9", label: "模考达到105–110或更高" }
+    ],
+    "12-31": [
+      { id: "c1", label: "听写句子80道" },
+      { id: "c2", label: "互动听力11组" },
+      { id: "c3", label: "词组40组" },
+      { id: "c4", label: "补全单词50道" },
+      { id: "c5", label: "阅读选择与填空完成" },
+      { id: "c6", label: "互动阅读3篇" },
+      { id: "c7", label: "官方模考2次" },
+      { id: "c8", label: "听写正确率约85%" },
+      { id: "c9", label: "模考达到110–120或更高" }
+    ],
+    "01-01": [
+      { id: "c1", label: "听写热身10题" },
+      { id: "c2", label: "词组热身10组" },
+      { id: "c3", label: "互动听力2组" },
+      { id: "c4", label: "设备和证件检查完毕" },
+      { id: "c5", label: "完成正式考试或确认考试窗口" }
+    ]
+  },
   checks: [
-    { id: "c1", label: "听写句子40道" },
-    { id: "c2", label: "互动听力7组" },
-    { id: "c3", label: "互动口语30道" },
-    { id: "c4", label: "看图口语5道" },
-    { id: "c5", label: "读题口语5道" },
-    { id: "c6", label: "能连续回答30秒以上" },
-    { id: "c7", label: "听写正确率达到85%左右" },
-    { id: "c8", label: "互动听力正确率达到75%以上" },
-    { id: "c9", label: "官方模考达到120–130或更高" }
+    { id: "c1", label: "听写句子完成" },
+    { id: "c2", label: "互动听力完成" },
+    { id: "c3", label: "词组训练完成" },
+    { id: "c4", label: "阅读训练完成" }
   ],
   threeDay: [
-    ["听写句子", "40题", "60题", "20题"],
-    ["互动听力", "7组", "10组", "3组"],
-    ["互动口语", "30题", "50题", "20题"],
-    ["看图口语", "5题", "10题", "3题"],
-    ["读题口语", "5题", "10题", "3题"],
-    ["互动写作", "2组", "3组", "1组"],
-    ["补全单词", "40题", "60题", "20题"],
-    ["官方模考", "1次", "2次", "视状态决定"],
-    ["目标水平", "120", "125–130", "135"]
+    ["听写句子", "20题", "80题", "80题", "10题"],
+    ["互动听力", "2组", "11组", "11组", "2组"],
+    ["词组", "20组", "40组", "40组", "10组"],
+    ["补全单词", "20题", "60题", "50题", "少量"],
+    ["阅读选择", "16题", "20题", "16题", "10题"],
+    ["阅读填空", "0", "4篇", "3篇", "0"],
+    ["互动阅读", "0", "3篇", "3篇", "0"],
+    ["口语维持", "0", "12题", "8题", "0"],
+    ["写作维持", "0", "1组", "1组", "0"],
+    ["官方模考", "0", "1次", "2次", "正式考试"],
+    ["目标水平", "稳住节奏", "105–110", "110–120", "120"]
   ],
   structures: [
     ["have been doing", "一直在做"],
@@ -526,31 +592,30 @@ window.DET_DATA = {
   ],
   materials: [
     ["DET 样题大全-纯英版含答案", "听写、看图、写作、读题口语", "★★★★★"],
-    ["多邻国30个万能口语模板", "只提取实用表达，统一到四步框架", "★★★"],
-    ["多邻国核心高频2500词", "重点105–115及120以上工作表", "★★★★"],
-    ["多邻国阅读核心词汇（困难120分以上）", "快速识别生词", "★★★"],
-    ["4类英文短问掌握多邻国3000必备词", "口语热身和跟读", "★★"]
+    ["多邻国30个万能口语模板", "只保留四步短句，每天维持即可", "★★"],
+    ["多邻国核心高频2500词", "服务阅读选择和补全单词", "★★★★"],
+    ["多邻国阅读核心词汇（困难120分以上）", "快速识别生词和假词", "★★★★"],
+    ["高频词组与听力结构", "听写、互动听力和阅读填空共用", "★★★★★"]
   ],
   pages: [
-    ["17–19", "Fill in the Blanks", "重点练习"],
-    ["20–22", "Listen and Type", "全部完成"],
+    ["17–19", "Fill in the Blanks", "每天重点练习"],
+    ["20–22", "Listen and Type", "每天主攻"],
     ["23–24", "Read Aloud", "已取消，跳过"],
-    ["74–125", "Interactive Listening", "练对话理解，另补新版题"],
-    ["126–133", "Write About the Photo", "每日练习"],
-    ["134–141", "Speak About the Photo", "每日练习"],
-    ["142–149", "Interactive Writing", "使用统一框架"],
-    ["150–152", "Read, Then Speak", "重点练习"],
+    ["74–125", "Interactive Listening", "每天主攻，另补新版题"],
+    ["126–133", "Write About the Photo", "维持即可"],
+    ["134–141", "Speak About the Photo", "维持即可"],
+    ["142–149", "Interactive Writing", "维持即可"],
+    ["150–152", "Read, Then Speak", "维持即可"],
     ["153–154", "Listen, Then Speak", "旧题型，跳过"],
-    ["155–160", "写作与口语样本", "每日练习"],
+    ["155–160", "写作与口语样本", "维持即可"],
     ["167", "听写答案", "纠错复习"]
   ],
   decisions: [
-    ["105–115", "继续补听力和口语"],
-    ["110–120", "可以冲120，但风险较高"],
+    ["90–100", "当前稳定区间，先把听力和阅读正确率拉起来"],
+    ["100–110", "继续全天主攻听力、阅读和词组"],
+    ["110–120", "可以冲120，但仍需客观题稳定"],
     ["115–125", "有机会取得120"],
-    ["120–130", "建议优先拿到120以上成绩"],
-    ["125–135", "可以冲击135"],
-    ["130–140", "比较理想的135冲刺状态"]
+    ["120–130", "建议尽快拿到120以上成绩"]
   ],
   photoBank: {
     scene: ["a peaceful outdoor setting", "a busy urban environment", "a quiet residential area", "a spacious indoor environment", "a modern office building", "a crowded public place", "a beautiful natural landscape", "a typical classroom setting"],

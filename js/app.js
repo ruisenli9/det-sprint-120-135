@@ -2,7 +2,9 @@
   const D = window.DET_DATA;
   const PHOTOS = window.DET_PHOTOS;
   const VOCAB = window.DET_VOCAB;
-  const STORE = "det-sprint-20261224";
+  const PHRASES = window.DET_PHRASES || [];
+  const READING = window.DET_READING || { select: [], complete: [], passages: [] };
+  const STORE = "det-sprint-20261229";
 
   const state = load();
   let timerId = null;
@@ -26,11 +28,21 @@
   let vocabRevealed = false;
   let vocabTyped = "";
   let structureIndex = 0;
+  let selectIndex = 0;
+  let completeIndex = 0;
+  let passageIndex = 0;
+  let phraseMode = "recall";
+  let phrasePos = 0;
+  let phraseRevealed = false;
+  let phraseTyped = "";
+  let phraseListenIndex = 0;
 
   function load() {
     try {
       const saved = Object.assign(defaultState(), JSON.parse(localStorage.getItem(STORE) || "{}"));
       if (!saved.vocab) saved.vocab = defaultState().vocab;
+      if (!saved.phrase) saved.phrase = defaultState().phrase;
+      saved.counts = Object.assign(defaultState().counts, saved.counts || {});
       return saved;
     } catch (e) {
       return defaultState();
@@ -39,13 +51,15 @@
   function defaultState() {
     return {
       checks: {},
-      counts: { speak: 0, photoSpeak: 0, readSpeak: 0, dict: 0, dictRight: 0, il: 0, ilRight: 0, ilTotal: 0, blank: 0, write: 0 },
+      counts: { speak: 0, photoSpeak: 0, readSpeak: 0, dict: 0, dictRight: 0, il: 0, ilRight: 0, ilTotal: 0, blank: 0, write: 0, select: 0, selectRight: 0, complete: 0, passage: 0, read: 0, phrase: 0 },
       mock: "",
       notes: "",
-      vocab: { score: {}, today: "", level: "mid", queue: [], done: [] }
+      vocab: { score: {}, today: "", level: "mid", queue: [], done: [] },
+      phrase: { score: {}, today: "", queue: [], done: [] }
     };
   }
   function save() {
+    autoChecks();
     localStorage.setItem(STORE, JSON.stringify(state));
     refreshStats();
   }
@@ -75,16 +89,43 @@
     const [h, m] = hm.split(":").map(Number);
     return h * 60 + m;
   }
+  function dayKey() {
+    const now = beijingNow();
+    return String(now.month).padStart(2, "0") + "-" + String(now.day).padStart(2, "0");
+  }
   function todaySchedule() {
     const now = beijingNow();
-    if (now.month === 12 && now.day === 25) return D.schedule25;
-    if (now.month === 12 && now.day === 26) return D.schedule26;
-    return D.schedule24;
+    if (now.month === 12 && now.day === 29) return D.schedule29;
+    if (now.month === 12 && now.day === 30) return D.schedule30;
+    if (now.month === 12 && now.day === 31) return D.schedule31;
+    if (now.month === 1 && now.day === 1) return D.schedule01;
+    if (now.month === 12 && now.day < 29) return D.schedule29;
+    return D.schedule01;
+  }
+  function todayChecks() {
+    return (D.checksByDay && D.checksByDay[dayKey()]) || D.checks;
+  }
+  function dayTargets() {
+    const key = dayKey();
+    if (key === "12-29") return { dict: 20, il: 2, read: 36, phrase: 20, mock: 0 };
+    if (key === "12-30") return { dict: 80, il: 11, read: 60, phrase: 40, mock: 105 };
+    if (key === "12-31") return { dict: 80, il: 11, read: 50, phrase: 40, mock: 110 };
+    return { dict: 10, il: 2, read: 10, phrase: 10, mock: 120 };
   }
   function currentSlot() {
     const now = beijingNow();
     const schedule = todaySchedule();
-    return schedule.find(s => now.minutes >= toMin(s.start) && now.minutes < toMin(s.end)) || schedule[0];
+    return schedule.find(s => now.minutes >= toMin(s.start) && now.minutes < toMin(s.end)) || (now.minutes < toMin(schedule[0].start) ? schedule[0] : schedule[schedule.length - 1]);
+  }
+  function autoChecks() {
+    const t = dayTargets();
+    todayChecks().forEach(c => {
+      if (c.label.indexOf("听写") >= 0 && state.counts.dict >= t.dict) state.checks[c.id] = true;
+      if (c.label.indexOf("互动听力") >= 0 && state.counts.il >= t.il) state.checks[c.id] = true;
+      if (c.label.indexOf("词组") >= 0 && state.counts.phrase >= t.phrase) state.checks[c.id] = true;
+      if ((c.label.indexOf("补全") >= 0 || c.label.indexOf("阅读") >= 0) && state.counts.read >= t.read) state.checks[c.id] = true;
+      if (c.label.indexOf("模考") >= 0 && t.mock && Number(state.mock) >= t.mock) state.checks[c.id] = true;
+    });
   }
   function speak(text, rate) {
     if (!window.speechSynthesis) {
@@ -143,9 +184,12 @@
   }
 
   function refreshStats() {
-    $("statSpeak").textContent = state.counts.speak + "/30";
-    $("statDict").textContent = state.counts.dict + "/40";
-    $("statIL").textContent = state.counts.il + "/7";
+    const t = dayTargets();
+    autoChecks();
+    $("statDict").textContent = state.counts.dict + "/" + t.dict;
+    $("statIL").textContent = state.counts.il + "/" + t.il;
+    $("statRead").textContent = (state.counts.read || 0) + "/" + t.read;
+    $("statPhrase").textContent = (state.counts.phrase || 0) + "/" + t.phrase;
     $("statMock").textContent = state.mock || "--";
     const now = beijingNow();
     $("clockLabel").textContent = "北京时间 " + now.hm;
@@ -160,7 +204,8 @@
     document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("is-active", b.dataset.view === name));
     if (name === "speak" && mode) speakMode = mode;
     if (name === "listen" && mode) listenMode = mode;
-    if (name === "read" && mode) { /* keep */ window.__readMode = mode; }
+    if (name === "read" && mode) window.__readMode = mode;
+    if (name === "phrase" && mode) phraseMode = mode;
     render();
   }
 
@@ -171,6 +216,7 @@
     if (currentView === "listen") renderListen();
     if (currentView === "write") renderWrite();
     if (currentView === "read") renderRead();
+    if (currentView === "phrase") renderPhrase();
     if (currentView === "template") renderTemplate();
     if (currentView === "plan") renderPlan();
     if (currentView === "exam") renderExam();
@@ -178,18 +224,21 @@
 
   function renderToday() {
     const slot = currentSlot();
-    const delayed = beijingNow().day === 24 && beijingNow().minutes > toMin("13:30");
+    const now = beijingNow();
+    const goal = (D.dayGoals && D.dayGoals[dayKey()]) || "主攻听力、阅读和词组";
+    const delayed = now.month === 12 && now.day === 29 && now.minutes > toMin("21:30");
     $("view-today").innerHTML = `
       <div class="hero">
         <div class="card">
-          <span class="badge">今天目标：模考 120+</span>
-          <h3>先完成第一题口语，再按时间表推进</h3>
-          <p class="lead">官方总分是四项独立成绩的平均值，并取整至最接近的 5 分。阅读和写作可以补偿听力、口语，但听力仍是 135 的关键。三天内从第三方模考 105 提到 135，尤其听力提升 50 分，难度非常大，无法保证实现。今天 120 具有现实冲击价值。</p>
+          <span class="badge">当前稳定约 95 · 截止 1月1日 · 目标 120</span>
+          <h3>整天时间压在听力、阅读和词组</h3>
+          <p class="lead">官方总分是阅读、写作、听力、口语四项的平均值，并取整至最接近的 5 分。要从 95 提到 120，四项平均需要接近 120。这三天听力、阅读和词组占大部分时间，口语和写作只做维持。95 到 120 跨度很大，全天训练能提高把握，但不能保证正式成绩一定到 120。</p>
+          <p class="muted">${goal}</p>
           <div class="btn-row">
-            <button class="btn btn--amber" id="startFirst">开始第一题口语 · 35秒</button>
+            <button class="btn btn--amber" id="startFirst">开始听写</button>
             <button class="btn btn--teal" id="goNow">进入当前时段任务</button>
           </div>
-          ${delayed ? '<p class="note" style="margin-top:12px">若开始时间已经推迟，保留听力、口语和官方模考，压缩阅读与写作训练。</p>' : ""}
+          ${delayed ? '<p class="note" style="margin-top:12px">若今晚开始偏晚，按剩余时间继续听写、词组和阅读，不必补口语。</p>' : ""}
           <p class="note" style="margin-top:12px">公开版使用原创练习句和可公开使用的练习图片，训练方法与正式题型一致。正式考试仍以官方平台为准。</p>
         </div>
         <div class="card">
@@ -204,7 +253,7 @@
       </div>
       <div class="grid grid-2">
         <div class="card">
-          <h3>${beijingNow().month}月${beijingNow().day}日时间表</h3>
+          <h3>${now.month}月${now.day}日时间表</h3>
           <div class="timeline" id="timeline"></div>
         </div>
         <div class="card">
@@ -215,13 +264,12 @@
         </div>
       </div>
     `;
-    const now = beijingNow();
     $("timeline").innerHTML = todaySchedule().map(s => {
       const active = now.minutes >= toMin(s.start) && now.minutes < toMin(s.end);
       return `<div class="slot ${active ? "is-now" : ""}"><time>${s.start}–${s.end}</time><div><strong>${s.task}</strong><div class="muted">${s.standard}</div></div><button class="btn btn--ghost" data-view="${s.view}" data-mode="${s.mode || ""}">开始</button></div>`;
     }).join("");
-    $("checkList").innerHTML = D.checks.map(c => `<label><input type="checkbox" data-check="${c.id}" ${state.checks[c.id] ? "checked" : ""}/> ${c.label}</label>`).join("");
-    $("startFirst").onclick = () => { speakMode = "interactive"; speakIndex = 0; setView("speak"); };
+    $("checkList").innerHTML = todayChecks().map(c => `<label><input type="checkbox" data-check="${c.id}" ${state.checks[c.id] ? "checked" : ""}/> ${c.label}</label>`).join("");
+    $("startFirst").onclick = () => { listenMode = "dictation"; setView("listen"); };
     $("goNow").onclick = $("openSlot").onclick = () => setView(slot.view || "today", slot.mode);
     $("timeline").onclick = (e) => {
       const btn = e.target.closest("button");
@@ -325,9 +373,6 @@
     if (speakMode === "interactive") state.counts.speak += 1;
     if (speakMode === "photo") state.counts.photoSpeak += 1;
     if (speakMode === "read") state.counts.readSpeak += 1;
-    if (state.counts.speak >= 30) state.checks.c3 = true;
-    if (state.counts.photoSpeak >= 5) state.checks.c4 = true;
-    if (state.counts.readSpeak >= 5) state.checks.c5 = true;
     save();
     toast("已记录本题");
     nextSpeak();
@@ -344,13 +389,15 @@
       <div class="pill-row">
         <button class="pill ${listenMode === "dictation" ? "is-active" : ""}" data-lm="dictation">听写句子</button>
         <button class="pill ${listenMode === "interactive" ? "is-active" : ""}" data-lm="interactive">互动听力</button>
-        <button class="pill ${listenMode === "structure" ? "is-active" : ""}" data-lm="structure">20组听力结构</button>
+        <button class="pill ${listenMode === "phrase" ? "is-active" : ""}" data-lm="phrase">词组听写</button>
+        <button class="pill ${listenMode === "structure" ? "is-active" : ""}" data-lm="structure">听力结构</button>
       </div>
       <div id="listenBody"></div>
     `;
     document.querySelectorAll("[data-lm]").forEach(btn => btn.onclick = () => { listenMode = btn.dataset.lm; renderListen(); });
     if (listenMode === "dictation") renderDictation();
     if (listenMode === "interactive") renderIL();
+    if (listenMode === "phrase") renderPhraseListen();
     if (listenMode === "structure") renderStructures();
   }
 
@@ -359,7 +406,7 @@
     $("listenBody").innerHTML = `
       <div class="trainer">
         <div class="card">
-          <span class="badge badge--red">今天前40题 · 每句最多听三遍</span>
+          <span class="badge badge--red">每句最多听三遍 · 今天目标 ${dayTargets().dict} 题</span>
           <h3>第 ${dictIndex + 1} / ${D.dictation.length} 题</h3>
           <p class="muted">本页用浏览器朗读练习句。每句最多听三遍。正式考试仍以官方音频为准。</p>
           <div class="steps">
@@ -383,7 +430,7 @@
           <h3>错题四步</h3>
           <p>盲听 → 核对原文 → 跟读三遍 → 关闭原文重新听写。</p>
           <p>当前完成 ${state.counts.dict} 题，正确 ${state.counts.dictRight} 题。</p>
-          <p class="muted">今天目标：40题，正确率约 85%。</p>
+          <p class="muted">今天目标：${dayTargets().dict}题，正确率约 85%。</p>
         </div>
       </div>
     `;
@@ -400,8 +447,6 @@
       const ok = sc.pct >= 90;
       state.counts.dict += 1;
       if (ok) state.counts.dictRight += 1;
-      if (state.counts.dict >= 40) state.checks.c1 = true;
-      if (state.counts.dict >= 10 && state.counts.dictRight / state.counts.dict >= 0.85) state.checks.c7 = true;
       save();
       $("dictResult").innerHTML = `<p>词匹配 ${sc.hit}/${sc.total} · ${sc.pct}%</p><div class="diff">${diffHtml(sentence, typed)}</div><p><strong>原文：</strong>${sentence}</p><div class="btn-row"><button class="btn btn--teal" id="shadow">跟读原文</button></div>`;
       $("shadow").onclick = () => speak(sentence, 0.85);
@@ -483,8 +528,6 @@
     $("showSummary").onclick = () => { $("summaryRef").textContent = set.summary; };
     $("finishIL").onclick = () => {
       state.counts.il += 1;
-      if (state.counts.il >= 7) state.checks.c2 = true;
-      if (state.counts.ilTotal && state.counts.ilRight / state.counts.ilTotal >= 0.75) state.checks.c8 = true;
       save();
       ilIndex += 1;
       ilTurn = 0;
@@ -578,12 +621,18 @@
     $("view-read").innerHTML = `
       <div class="pill-row">
         <button class="pill ${mode === "blank" ? "is-active" : ""}" data-rm="blank">补全单词</button>
+        <button class="pill ${mode === "select" ? "is-active" : ""}" data-rm="select">阅读选择</button>
+        <button class="pill ${mode === "complete" ? "is-active" : ""}" data-rm="complete">阅读填空</button>
+        <button class="pill ${mode === "passage" ? "is-active" : ""}" data-rm="passage">互动阅读</button>
         <button class="pill ${mode === "vocab" ? "is-active" : ""}" data-rm="vocab">词汇记忆</button>
       </div>
       <div id="readBody"></div>
     `;
     document.querySelectorAll("[data-rm]").forEach(btn => btn.onclick = () => { window.__readMode = btn.dataset.rm; renderRead(); });
     if (mode === "vocab") renderVocab();
+    else if (mode === "select") renderSelect();
+    else if (mode === "complete") renderComplete();
+    else if (mode === "passage") renderPassage();
     else renderBlank();
   }
 
@@ -602,7 +651,7 @@
           <button class="btn btn--ghost" id="blankNext">下一题</button>
         </div>
         <p id="blankResult"></p>
-        <p class="muted">已完成 ${state.counts.blank} 题。今天目标 40 道。</p>
+        <p class="muted">已完成 ${state.counts.blank} 题。阅读合计 ${state.counts.read || 0} / ${dayTargets().read}。</p>
       </div>
     `;
     $("blankStart").onclick = () => startCountdown(20, left => { $("blankTimer").textContent = left; }, () => toast("20秒到"));
@@ -610,6 +659,7 @@
       const typed = $("blankInput").value.trim().toLowerCase();
       const ok = typed === item[1].toLowerCase();
       state.counts.blank += 1;
+      state.counts.read = (state.counts.read || 0) + 1;
       save();
       $("blankResult").innerHTML = ok ? '<span class="word-ok">正确</span>' : '答案：' + item[1];
     };
@@ -813,6 +863,272 @@
     renderVocab();
   }
 
+  function renderSelect() {
+    const item = READING.select[selectIndex % READING.select.length];
+    $("readBody").innerHTML = `
+      <div class="card">
+        <span class="badge">Read and Select · 判断真词或假词</span>
+        <h3>第 ${selectIndex + 1} / ${READING.select.length} 题</h3>
+        <div class="vocab-card"><div><div class="word">${item.w}</div><p class="hint">先判断这是不是真实存在的英文单词</p></div></div>
+        <div class="btn-row">
+          <button class="btn" id="selYes">这是真词</button>
+          <button class="btn btn--ghost" id="selNo">这是假词</button>
+          <button class="btn btn--ghost" id="selNext">下一题</button>
+        </div>
+        <p id="selResult"></p>
+        <p class="muted">已完成 ${state.counts.select || 0} 题，正确 ${state.counts.selectRight || 0} 题。</p>
+      </div>
+    `;
+    const grade = (guess) => {
+      const ok = guess === item.real;
+      state.counts.select = (state.counts.select || 0) + 1;
+      if (ok) state.counts.selectRight = (state.counts.selectRight || 0) + 1;
+      state.counts.read = (state.counts.read || 0) + 1;
+      save();
+      $("selResult").innerHTML = ok ? '<span class="word-ok">正确</span>' : ('答案：' + (item.real ? "真词" : "假词"));
+      $("selYes").disabled = true;
+      $("selNo").disabled = true;
+    };
+    $("selYes").onclick = () => grade(true);
+    $("selNo").onclick = () => grade(false);
+    $("selNext").onclick = () => { selectIndex += 1; renderSelect(); };
+  }
+
+  function renderComplete() {
+    const item = READING.complete[completeIndex % READING.complete.length];
+    $("readBody").innerHTML = `
+      <div class="card">
+        <span class="badge">Read and Complete · 按空写出完整单词</span>
+        <h3>${item.title}</h3>
+        <p class="passage">${item.text}</p>
+        <div class="blank-grid">
+          ${item.answers.map((_, i) => `<input type="text" data-complete-word="${i}" placeholder="第 ${i + 1} 空">`).join("")}
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="completeCheck">核对</button>
+          <button class="btn btn--ghost" id="completeNext">下一篇</button>
+        </div>
+        <p id="completeOut"></p>
+      </div>
+    `;
+    $("completeCheck").onclick = () => {
+      let hit = 0;
+      const lines = item.answers.map((ans, i) => {
+        const typed = (document.querySelector(`[data-complete-word="${i}"]`).value || "").trim().toLowerCase();
+        const ok = typed === ans.toLowerCase();
+        if (ok) hit += 1;
+        return `<p>${ok ? '<span class="word-ok">正确</span>' : "答案"}：${ans}</p>`;
+      });
+      state.counts.complete = (state.counts.complete || 0) + 1;
+      state.counts.read = (state.counts.read || 0) + item.answers.length;
+      save();
+      $("completeOut").innerHTML = `<p>本篇 ${hit}/${item.answers.length}</p>` + lines.join("");
+    };
+    $("completeNext").onclick = () => { completeIndex += 1; renderComplete(); };
+  }
+
+  function renderPassage() {
+    const item = READING.passages[passageIndex % READING.passages.length];
+    $("readBody").innerHTML = `
+      <div class="card">
+        <span class="badge">Interactive Reading · 先读再选</span>
+        <h3>${item.title}</h3>
+        <p class="passage">${item.text}</p>
+        ${item.questions.map((q, qi) => `
+          <h4>${qi + 1}. ${q.q}</h4>
+          ${q.options.map((op, oi) => `<button class="choice" data-pq="${qi}" data-po="${oi}">${op}</button>`).join("")}
+        `).join("")}
+        <div class="btn-row"><button class="btn btn--ghost" id="passageNext">下一篇</button></div>
+        <p id="passageOut" class="muted"></p>
+      </div>
+    `;
+    const answered = {};
+    document.querySelectorAll("[data-pq]").forEach(btn => btn.onclick = () => {
+      const qi = Number(btn.dataset.pq);
+      if (answered[qi] !== undefined) return;
+      const oi = Number(btn.dataset.po);
+      const q = item.questions[qi];
+      answered[qi] = oi;
+      document.querySelectorAll(`[data-pq="${qi}"]`).forEach(b => b.disabled = true);
+      btn.classList.add(oi === q.answer ? "is-right" : "is-wrong");
+      document.querySelector(`[data-pq="${qi}"][data-po="${q.answer}"]`).classList.add("is-right");
+      state.counts.read = (state.counts.read || 0) + 1;
+      if (Object.keys(answered).length === item.questions.length) {
+        state.counts.passage = (state.counts.passage || 0) + 1;
+        $("passageOut").textContent = "本篇已完成。";
+      }
+      save();
+    });
+    $("passageNext").onclick = () => { passageIndex += 1; renderPassage(); };
+  }
+
+  function ensurePhraseState() {
+    if (!state.phrase) state.phrase = { score: {}, today: "", queue: [], done: [] };
+    if (!state.phrase.score) state.phrase.score = {};
+    if (!state.phrase.queue) state.phrase.queue = [];
+    if (!state.phrase.done) state.phrase.done = [];
+  }
+  function buildPhraseQueue(force) {
+    ensurePhraseState();
+    const today = beijingNow().date;
+    if (!force && state.phrase.today === today && state.phrase.queue.length) return;
+    const unknown = [], fuzzy = [], fresh = [];
+    PHRASES.forEach(item => {
+      const score = state.phrase.score[item.p];
+      if (score === 0) unknown.push(item.p);
+      else if (score === 1) fuzzy.push(item.p);
+      else if (score !== 2) fresh.push(item.p);
+    });
+    state.phrase.today = today;
+    state.phrase.queue = unknown.concat(fuzzy, fresh).slice(0, 20);
+    state.phrase.done = [];
+    phrasePos = 0;
+    phraseRevealed = false;
+    phraseTyped = "";
+    save();
+  }
+  function currentPhrase() {
+    ensurePhraseState();
+    if (phraseMode === "review") {
+      const weak = PHRASES.filter(item => state.phrase.score[item.p] === 0 || state.phrase.score[item.p] === 1);
+      return weak[phrasePos % Math.max(weak.length, 1)] || null;
+    }
+    const key = state.phrase.queue[phrasePos];
+    return PHRASES.find(item => item.p === key) || null;
+  }
+  function ratePhrase(score) {
+    const item = currentPhrase();
+    if (!item) return;
+    ensurePhraseState();
+    state.phrase.score[item.p] = score;
+    if (phraseMode !== "review" && !state.phrase.done.includes(item.p)) state.phrase.done.push(item.p);
+    state.counts.phrase = (state.counts.phrase || 0) + 1;
+    save();
+    phrasePos += 1;
+    phraseRevealed = false;
+    phraseTyped = "";
+    if (currentView === "phrase") renderPhrase();
+    else renderPhraseListen();
+  }
+  function renderPhrase() {
+    ensurePhraseState();
+    buildPhraseQueue(false);
+    const item = currentPhrase();
+    const weak = PHRASES.filter(p => state.phrase.score[p.p] === 0 || state.phrase.score[p.p] === 1);
+    const finished = phraseMode !== "review" && (!item || phrasePos >= state.phrase.queue.length);
+    $("view-phrase").innerHTML = `
+      <div class="card">
+        <div class="pill-row">
+          <button class="pill ${phraseMode === "recall" ? "is-active" : ""}" data-pm="recall">认读：看词组想中文</button>
+          <button class="pill ${phraseMode === "write" ? "is-active" : ""}" data-pm="write">回想：看中文写词组</button>
+          <button class="pill ${phraseMode === "listen" ? "is-active" : ""}" data-pm="listen">听写：听例句写词组</button>
+          <button class="pill ${phraseMode === "review" ? "is-active" : ""}" data-pm="review">错组本 · ${weak.length}</button>
+        </div>
+        <p class="note">每天先记 20 组。词组同时服务听写、互动听力和阅读填空。</p>
+        ${finished ? `
+          <div class="vocab-card"><div><div class="word">今日 20 组完成</div><p class="hint">先做错组本，再开始下一组。</p></div></div>
+          <div class="btn-row">
+            <button class="btn btn--amber" id="phraseReviewNow">复习错组</button>
+            <button class="btn" id="phraseNextBatch">下一组 20 组</button>
+          </div>
+        ` : !item ? `
+          <div class="vocab-card"><div><div class="word">词组已经记完</div><p class="muted">可以只复习错组。</p></div></div>
+        ` : `
+          <p class="muted">第 ${Math.min(phrasePos + 1, phraseMode === "review" ? weak.length : state.phrase.queue.length)} / ${phraseMode === "review" ? weak.length : state.phrase.queue.length}</p>
+          <div class="vocab-card">
+            <div>
+              ${phraseMode === "write" && !phraseRevealed ? `<div class="meaning">${item.zh}</div><p class="hint">先写出英文词组，再核对</p>` : ""}
+              ${phraseMode === "listen" && !phraseRevealed ? `<div class="word">听例句</div><p class="hint">先写出目标词组，再核对</p>` : ""}
+              ${phraseMode === "recall" || phraseMode === "review" ? `<div class="word">${item.p}</div><p class="hint">${phraseRevealed ? "对照答案，判断自己是否真的记住" : "先在心里说出中文意思，再显示答案"}</p>` : ""}
+              ${phraseRevealed ? `<div class="meaning">${item.zh}</div><p class="ipa">${item.p}</p><p class="example">${item.ex}</p>` : ""}
+            </div>
+          </div>
+          ${(phraseMode === "write" || phraseMode === "listen") && !phraseRevealed ? `<input type="text" id="phraseInput" placeholder="写出英文词组" value="${phraseTyped}" />` : ""}
+          <div class="btn-row">
+            <button class="btn btn--amber" id="phraseSpeak">朗读</button>
+            ${!phraseRevealed ? `<button class="btn" id="phraseReveal">${phraseMode === "recall" || phraseMode === "review" ? "显示答案" : "核对"}</button>` : ""}
+          </div>
+          ${phraseRevealed ? `
+            <div class="rate-row">
+              <button class="btn btn--bad" data-prate="0">没记住</button>
+              <button class="btn btn--mid" data-prate="1">有点印象</button>
+              <button class="btn btn--good" data-prate="2">记住了</button>
+            </div>
+          ` : ""}
+        `}
+      </div>
+    `;
+    document.querySelectorAll("[data-pm]").forEach(btn => btn.onclick = () => {
+      phraseMode = btn.dataset.pm;
+      phrasePos = 0;
+      phraseRevealed = false;
+      phraseTyped = "";
+      renderPhrase();
+    });
+    if ($("phraseSpeak") && item) $("phraseSpeak").onclick = () => speak(phraseMode === "listen" ? item.ex : item.p, 0.88);
+    if ($("phraseReveal")) $("phraseReveal").onclick = revealPhrase;
+    if ($("phraseInput")) {
+      $("phraseInput").focus();
+      $("phraseInput").oninput = () => { phraseTyped = $("phraseInput").value; };
+      $("phraseInput").onkeydown = (e) => { if (e.key === "Enter") revealPhrase(); };
+    }
+    document.querySelectorAll("[data-prate]").forEach(btn => btn.onclick = () => ratePhrase(Number(btn.dataset.prate)));
+    if ($("phraseReviewNow")) $("phraseReviewNow").onclick = () => { phraseMode = "review"; phrasePos = 0; phraseRevealed = false; renderPhrase(); };
+    if ($("phraseNextBatch")) $("phraseNextBatch").onclick = () => { buildPhraseQueue(true); renderPhrase(); };
+    if (phraseMode === "listen" && item && !phraseRevealed) speak(item.ex, 0.86);
+  }
+  function revealPhrase() {
+    const item = currentPhrase();
+    if (!item) return;
+    if ((phraseMode === "write" || phraseMode === "listen") && $("phraseInput")) {
+      phraseTyped = $("phraseInput").value.trim();
+      const ok = norm(phraseTyped) === norm(item.p);
+      phraseRevealed = true;
+      renderPhrase();
+      toast(ok ? "词组正确，再判断是否真的记住" : "正确词组是 " + item.p);
+      return;
+    }
+    phraseRevealed = true;
+    renderPhrase();
+  }
+  function renderPhraseListen() {
+    const item = PHRASES[phraseListenIndex % PHRASES.length];
+    $("listenBody").innerHTML = `
+      <div class="trainer">
+        <div class="card">
+          <span class="badge badge--red">听例句，写出目标词组</span>
+          <h3>第 ${phraseListenIndex + 1} / ${PHRASES.length} 组</h3>
+          <p class="muted">先听完整例句，再只写出里面的词组。</p>
+          <div class="btn-row">
+            <button class="btn btn--amber" id="playPhraseEx">播放例句</button>
+            <button class="btn btn--ghost" id="playPhraseSlow">慢速再听</button>
+          </div>
+          <input type="text" id="phraseListenInput" placeholder="写出听到的词组" />
+          <div class="btn-row">
+            <button class="btn" id="checkPhraseListen">核对</button>
+            <button class="btn btn--ghost" id="nextPhraseListen">下一组</button>
+          </div>
+          <div id="phraseListenResult"></div>
+        </div>
+        <div class="card">
+          <h3>听写时先抓固定搭配</h3>
+          <p>as soon as / in order to / be supposed to / look forward to</p>
+          <p>功能词和介词最容易漏。核对后跟读例句两遍。</p>
+        </div>
+      </div>
+    `;
+    $("playPhraseEx").onclick = () => speak(item.ex, 0.9);
+    $("playPhraseSlow").onclick = () => speak(item.ex, 0.75);
+    $("checkPhraseListen").onclick = () => {
+      const typed = $("phraseListenInput").value;
+      const ok = norm(typed) === norm(item.p);
+      state.counts.phrase = (state.counts.phrase || 0) + 1;
+      save();
+      $("phraseListenResult").innerHTML = `<p>${ok ? '<span class="word-ok">正确</span>' : "答案"}：${item.p}</p><p>${item.zh}</p><p>${item.ex}</p>`;
+    };
+    $("nextPhraseListen").onclick = () => { phraseListenIndex += 1; renderPhraseListen(); };
+  }
+
   function renderTemplate() {
     $("view-template").innerHTML = `
       <div class="grid grid-2">
@@ -828,7 +1144,7 @@
           <p>This is particularly important because ...</p>
           <p>In my experience, ...</p>
           <p>That's why ...</p>
-          <p class="note">正式考试用自己的语言直接回应题目。可以固定组织思路，避免整段背诵预制答案。这三天不背 30 套模板。</p>
+          <p class="note">正式考试用自己的语言直接回应题目。可以固定组织思路，避免整段背诵预制答案。这三天口语只维持四步短句。</p>
         </div>
         <div class="card">
           <h3>看图四步</h3>
@@ -862,43 +1178,43 @@
       <div class="card">
         <h3>分数路径</h3>
         <table>
-          <tr><th>项目</th><th>12月21日</th><th>12月23日</th><th>今天目标</th><th>最终目标</th></tr>
-          ${D.scores.map(s => `<tr><td>${s.name}</td><td>${s.d21}</td><td>${s.d23}</td><td>${s.today}</td><td>${s.final}</td></tr>`).join("")}
+          <tr><th>项目</th><th>当前约</th><th>12月30日</th><th>12月31日</th><th>1月1日目标</th></tr>
+          ${D.scores.map(s => `<tr><td>${s.name}</td><td>${s.now}</td><td>${s.d30}</td><td>${s.d31}</td><td>${s.final}</td></tr>`).join("")}
         </table>
-        <p class="muted">官方模考已达到 110–120，说明 120 值得立即冲击。第三方模考 105 到 135 不能直接等同。</p>
+        <p class="muted">当前按稳定 95 左右估算。表中分项是训练用的工作目标，用来说明 120 需要四项一起靠近，不是已经测得的正式分项成绩。</p>
       </div>
       <div class="grid grid-2" style="margin-top:16px">
         <div class="card">
-          <h3>三种135分路径</h3>
+          <h3>三种120分路径</h3>
           <table>
             <tr><th>路径</th><th>阅</th><th>写</th><th>听</th><th>说</th><th>总</th></tr>
             ${D.paths.map(p => `<tr><td>${p.name}</td><td>${p.r}</td><td>${p.w}</td><td>${p.l}</td><td>${p.s}</td><td>${p.o}</td></tr>`).join("")}
           </table>
-          <p>主攻推荐型，优势补偿型作为备选。</p>
+          <p>主攻均衡型。若阅读先起来，可用阅读补偿听力。</p>
         </div>
         <div class="card">
           <h3>分数计算器</h3>
           <div class="grid grid-2">
-            <label>阅读 <input type="number" id="scR" value="145" min="10" max="160" step="5"></label>
-            <label>写作 <input type="number" id="scW" value="140" min="10" max="160" step="5"></label>
-            <label>听力 <input type="number" id="scL" value="125" min="10" max="160" step="5"></label>
-            <label>口语 <input type="number" id="scS" value="130" min="10" max="160" step="5"></label>
+            <label>阅读 <input type="number" id="scR" value="100" min="10" max="160" step="5"></label>
+            <label>写作 <input type="number" id="scW" value="95" min="10" max="160" step="5"></label>
+            <label>听力 <input type="number" id="scL" value="90" min="10" max="160" step="5"></label>
+            <label>口语 <input type="number" id="scS" value="95" min="10" max="160" step="5"></label>
           </div>
           <p id="scOut" class="prompt"></p>
         </div>
       </div>
       <div class="card" style="margin-top:16px">
-        <h3>两次客观题诊断</h3>
+        <h3>客观题诊断</h3>
         <table>
           <tr><th>题型</th><th>前一次</th><th>后一次</th><th>优先级</th><th>冲刺正确率</th></tr>
           ${D.diagnosis.map(x => `<tr><td>${x.type}</td><td>${x.a}</td><td>${x.b}</td><td>${x.p}</td><td>${x.goal}</td></tr>`).join("")}
         </table>
-        <p>主要问题：实义词识别不完整；功能词遗漏；单复数、过去式、分词还原错误；互动听力对意图把握不足；口语输出跟不上思维速度。因此尽量使用短句。</p>
+        <p>这三天优先处理：听写漏功能词、互动听力抓不住建议和决定、补全单词和阅读选择不稳。词组用来同时补这几项。</p>
       </div>
       <div class="card" style="margin-top:16px">
-        <h3>12月25日至26日</h3>
+        <h3>12月29日至1月1日</h3>
         <table>
-          <tr><th>训练内容</th><th>12月24日</th><th>12月25日</th><th>12月26日</th></tr>
+          <tr><th>训练内容</th><th>12月29日晚</th><th>12月30日</th><th>12月31日</th><th>1月1日</th></tr>
           ${D.threeDay.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}
         </table>
       </div>
@@ -926,9 +1242,9 @@
         <div class="card">
           <h3>出分时间</h3>
           <p>普通出分 48 小时，加急 12 小时。提交进入审核后无法再加急，且必须等上一场出结果才能考下一场。</p>
-          <p>若 12月24日 23:30 完成并加急，预计最迟 12月25日 11:30 出分。</p>
-          <p>若必须在 12月27日前拿到正式成绩，建议最迟 12月26日上午 10:00 前完成加急考试。</p>
-          <p class="note">今天下午才开始备考时，今天达到 120 分模考水平可以争取；今天拿到 120 分认证成绩已经无法按官方时限确保。</p>
+          <p>若必须在 1月1日看到认证成绩，建议最迟 12月31日上午完成加急考试。普通出分要 48 小时，12月31日以后再考，通常赶不上 1月1日出分。</p>
+          <p>若 1月1日只是考试截止日期，可以当天上午完成正式考试，成绩按官方时限稍后出来。</p>
+          <p class="note">从稳定 95 到 120 只有三天，全天训练可以提高客观题正确率，但正式成绩仍以考试当天表现为准。</p>
         </div>
       </div>
       <div class="card" style="margin-top:16px">
@@ -941,7 +1257,6 @@
     `;
     $("saveMock").onclick = () => {
       state.mock = $("mockInput").value;
-      if (Number(state.mock) >= 120) state.checks.c9 = true;
       save();
       toast("模考分已保存");
     };
@@ -952,12 +1267,19 @@
     if (btn) setView(btn.dataset.view);
   };
   document.addEventListener("keydown", (e) => {
-    if (currentView !== "read" || window.__readMode !== "vocab") return;
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-    if (e.code === "Space") { e.preventDefault(); if (!vocabRevealed) revealVocab(); }
-    if (vocabRevealed && e.key === "1") rateVocab(0);
-    if (vocabRevealed && e.key === "2") rateVocab(1);
-    if (vocabRevealed && e.key === "3") rateVocab(2);
+    if (currentView === "read" && window.__readMode === "vocab") {
+      if (e.code === "Space") { e.preventDefault(); if (!vocabRevealed) revealVocab(); }
+      if (vocabRevealed && e.key === "1") rateVocab(0);
+      if (vocabRevealed && e.key === "2") rateVocab(1);
+      if (vocabRevealed && e.key === "3") rateVocab(2);
+    }
+    if (currentView === "phrase") {
+      if (e.code === "Space") { e.preventDefault(); if (!phraseRevealed) revealPhrase(); }
+      if (phraseRevealed && e.key === "1") ratePhrase(0);
+      if (phraseRevealed && e.key === "2") ratePhrase(1);
+      if (phraseRevealed && e.key === "3") ratePhrase(2);
+    }
   });
 
   if (window.speechSynthesis) {
